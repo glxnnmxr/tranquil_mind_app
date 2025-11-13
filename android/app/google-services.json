@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "179311849883",
+    "project_id": "tranquil-56937",
+    "storage_bucket": "tranquil-56937.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:179311849883:android:1d0a58bb223b5661d1313e",
+        "android_client_info": {
+          "package_name": "com.example.tranquil"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDOrJtvvzjxfDWjA1BPIVdswbruJYOVyPw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

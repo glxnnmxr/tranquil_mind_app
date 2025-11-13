@@ -1,0 +1,81 @@
+const Map<String, List<String>> moodQuotes = {
+  'Happy': [
+    'Keep shining — your light encourages others to believe in their own.',
+    'Joy looks good on you; let it remind you how far you’ve come.',
+    'Smile, it suits you, and it gently rewires your day toward gratitude.',
+    'Choose happy again and again; it’s a practice, not pressure.',
+    'Little things become big joy when you pause long enough to notice them.',
+    'Today is bright, and you’re allowed to enjoy it without guilt.',
+    'Share your light; you won’t run out—the act of sharing refuels it.',
+    'Happiness is here in small, ordinary moments you’re learning to honor.',
+    'Stay golden by protecting the routines that help you glow.',
+    'Keep the sunshine and store it for the moments that feel overcast.',
+  ],
+  'Sad': [
+    'It’s okay to feel; emotions are messengers, not permanent destinations.',
+    'This will pass even if it’s slow—healing rarely moves in straight lines.',
+    'Be gentle with yourself; softness is strength in disguise.',
+    'One breath at a time is still forward, and forward is enough.',
+    'Tears water growth; let them fall and fertilize resilience.',
+    'You’re not alone; quiet support still counts as support.',
+    'Feel, then heal—suppression delays what compassion can ease.',
+    'Rest is allowed; fatigue of the heart needs recovery too.',
+    'Small steps count; bricks of progress are laid one mindful act at a time.',
+    'Hope is near—even if you can’t see it, it’s still moving toward you.',
+  ],
+  'Tired': [
+    'Rest is productive; recovery is the foundation that performance stands on.',
+    'Pause. Breathe. Reset—this is maintenance, not weakness.',
+    'You’ve done enough for now; permission to stop is granted.',
+    'Slow is okay; sustainability outruns rushed burnout every time.',
+    'Take it easy; overextension today steals clarity from tomorrow.',
+    'Energy returns when you stop spending it to appear “fine.”',
+    'Recharge your soul by doing less, not by forcing more.',
+    'Nap without guilt—your nervous system is asking for grace.',
+    'Be kind to your pace; comparison erodes fuel you still need.',
+    'Soft days matter; they teach you patience with your own capacity.',
+  ],
+  'Excited': [
+    'Go for it—channel the spark into one clear next step.',
+    'Make it happen by turning intention into a tiny scheduled action.',
+    'Dream big, start small—consistency compounds ambition.',
+    'Ride the momentum but rest before the crash; balance sustains drive.',
+    'Yes, you can—and you don’t have to do it all at once.',
+    'Leap with joy, but also map where you plan to land.',
+    'Spark meets action when you structure your enthusiasm thoughtfully.',
+    'Keep the fire, but tend it—wild flames burn out, steady warmth lasts.',
+    'Create your path by iterating, not waiting for perfect conditions.',
+    'Own the moment—presence turns potential into progress.',
+  ],
+  'Calm': [
+    'Breathe in peace and let your exhale soften hidden tension.',
+    'Quiet is power—the still mind perceives what noise conceals.',
+    'Soft mind, steady heart—this is resilience in its gentle form.',
+    'Here. Now. This moment is safe enough to fully inhabit.',
+    'Let it be; acceptance conserves energy for what you can influence.',
+    'Ease into stillness; relaxation is a gradual permission slip.',
+    'Peace begins within and radiates outward as regulated presence.',
+    'Flow, don’t force—cooperation with reality reduces friction.',
+    'Gentle wins; softness disarms the stress response.',
+    'Stay centered; recent calm is a skill you can recall later.',
+  ],
+  'Stressed': [
+    'One thing at a time—multitasking multiplies tension.',
+    'Inhale calm, exhale tension; your breath is a built‑in reset key.',
+    'You can handle this by shrinking the task to its first doable slice.',
+    'Break it into steps; clarity dissolves overwhelm.',
+    'Control the controllable and consciously release the rest.',
+    'Release what you can’t; rumination is unpaid mental rent.',
+    'Tension leaves with breath—pair exhale length with unwinding.',
+    'Progress over perfection; refinement follows action.',
+    'You are capable—evidence: you’ve navigated every hard day so far.',
+    'Reset, then continue; strategic pauses protect performance.',
+  ],
+};
+
+String pickRandomQuoteForMood(String mood) {
+  final list = moodQuotes[mood];
+  if (list == null || list.isEmpty) return '';
+  final shuffled = List<String>.from(list)..shuffle();
+  return shuffled.first;
+}
