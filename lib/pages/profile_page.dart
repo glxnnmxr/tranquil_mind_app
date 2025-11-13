@@ -8,6 +8,8 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tranquil/widgets/mood_checker.dart';
 import 'package:tranquil/utils/responsive_utils.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({Key? key}) : super(key: key);
@@ -21,6 +23,10 @@ class _ProfilePageState extends State<ProfilePage> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   StreamSubscription<DocumentSnapshot>? _metadataSubscription;
   String? _semesterLabelFromMeta;
+  bool _hasInternet = true;
+  late final Connectivity _connectivity;
+  late final StreamSubscription<List<ConnectivityResult>>
+  _connectivitySubscription;
 
   //Preset avatars
   final List<String> avatars = [
@@ -113,6 +119,11 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   void initState() {
     super.initState();
+    _connectivity = Connectivity();
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateInternetStatus,
+    );
+    _checkInternet();
     _loadUserData().then((_) => _syncStudentToLatestSemester());
     _listenToSemesterFromMetadata();
     _loadLastMoodFromPrefs();
@@ -125,6 +136,20 @@ class _ProfilePageState extends State<ProfilePage> {
       if (!mounted) return;
       setState(() => _lastMood = mood);
     } catch (_) {}
+  }
+
+  Future<void> _checkInternet() async {
+    final results = await _connectivity.checkConnectivity();
+    _updateInternetStatus(results);
+  }
+
+  void _updateInternetStatus(List<ConnectivityResult> results) {
+    final hasInternet = results.any((r) => r != ConnectivityResult.none);
+    if (mounted) {
+      setState(() {
+        _hasInternet = hasInternet;
+      });
+    }
   }
 
   Future<void> _loadUserData() async {
@@ -1003,489 +1028,519 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final responsive = context.responsive;
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: const Color(0xFFF7F8FA),
-        leading: InkResponse(
-          onTap: () async {
-            await HapticFeedback.lightImpact();
-            Navigator.pop(context);
-          },
-          child: Icon(
-            HugeIcons.strokeRoundedArrowLeft02,
-            color: Color(0xFF1976D2),
-            size: responsive.getIconSize(30),
-          ),
-          radius: responsive.scaleWidth(24),
-          highlightShape: BoxShape.circle,
-        ),
-        title: Text(
-          'Profile',
-          style: GoogleFonts.poppins(
-            color: Color(0xFF22215B),
-            fontWeight: FontWeight.bold,
-            fontSize: responsive.getFontSize(18),
-          ),
-        ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: EdgeInsets.all(responsive.getPadding(20)),
-        child: Column(
-          children: [
-            Text(
-              "Hi, ${userData['fullName']?.split(' ')[0] ?? 'there'}!",
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: const Color(0xFFF7F8FA),
+          appBar: AppBar(
+            elevation: 0,
+            backgroundColor: const Color(0xFFF7F8FA),
+            leading: InkResponse(
+              onTap: () async {
+                await HapticFeedback.lightImpact();
+                Navigator.pop(context);
+              },
+              child: Icon(
+                HugeIcons.strokeRoundedArrowLeft02,
+                color: Color(0xFF1976D2),
+                size: responsive.getIconSize(30),
+              ),
+              radius: responsive.scaleWidth(24),
+              highlightShape: BoxShape.circle,
+            ),
+            title: Text(
+              'Profile',
               style: GoogleFonts.poppins(
-                fontSize: responsive.getFontSize(24),
-                fontWeight: FontWeight.bold,
                 color: Color(0xFF22215B),
+                fontWeight: FontWeight.bold,
+                fontSize: responsive.getFontSize(18),
               ),
             ),
-            SizedBox(height: responsive.getSpacing(20)),
-
-            if (_lastMood != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(
-                    responsive.getBorderRadius(20),
+            centerTitle: true,
+          ),
+          body: SingleChildScrollView(
+            padding: EdgeInsets.all(responsive.getPadding(20)),
+            child: Column(
+              children: [
+                Text(
+                  "Hi, ${userData['fullName']?.split(' ')[0] ?? 'there'}!",
+                  style: GoogleFonts.poppins(
+                    fontSize: responsive.getFontSize(24),
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF22215B),
                   ),
-                  onTap: _onTapChangeMood,
-                  child: Chip(
-                    backgroundColor: const Color(0xFFE3F2FD),
-                    avatar: CircleAvatar(
-                      backgroundColor: Colors.white,
-                      child: Text(
-                        _emojiForMood(_lastMood!),
-                        style: TextStyle(fontSize: responsive.getFontSize(18)),
+                ),
+                SizedBox(height: responsive.getSpacing(20)),
+
+                if (_lastMood != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(
+                        responsive.getBorderRadius(20),
+                      ),
+                      onTap: _onTapChangeMood,
+                      child: Chip(
+                        backgroundColor: const Color(0xFFE3F2FD),
+                        avatar: CircleAvatar(
+                          backgroundColor: Colors.white,
+                          child: Text(
+                            _emojiForMood(_lastMood!),
+                            style: TextStyle(
+                              fontSize: responsive.getFontSize(18),
+                            ),
+                          ),
+                        ),
+                        label: Text(
+                          _lastMood!,
+                          style: GoogleFonts.poppins(
+                            color: const Color(0xFF1976D2),
+                            fontWeight: FontWeight.w600,
+                            fontSize: responsive.getFontSize(14),
+                          ),
+                        ),
+                        shape: StadiumBorder(
+                          side: BorderSide(color: Colors.lightBlue.shade100),
+                        ),
                       ),
                     ),
-                    label: Text(
-                      _lastMood!,
-                      style: GoogleFonts.poppins(
-                        color: const Color(0xFF1976D2),
-                        fontWeight: FontWeight.w600,
-                        fontSize: responsive.getFontSize(14),
+                  )
+                else
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(
+                        responsive.getBorderRadius(20),
+                      ),
+                      onTap: _onTapChangeMood,
+                      child: Chip(
+                        backgroundColor: Colors.grey.shade100,
+                        label: Text(
+                          'Set your mood',
+                          style: GoogleFonts.poppins(
+                            color: Colors.grey.shade700,
+                            fontWeight: FontWeight.w500,
+                            fontSize: responsive.getFontSize(14),
+                          ),
+                        ),
+                        avatar: Icon(
+                          Icons.mood,
+                          color: Color(0xFF1976D2),
+                          size: responsive.getIconSize(18),
+                        ),
+                        shape: StadiumBorder(
+                          side: BorderSide(color: Colors.grey.shade300),
+                        ),
                       ),
                     ),
-                    shape: StadiumBorder(
-                      side: BorderSide(color: Colors.lightBlue.shade100),
+                  ),
+
+                SizedBox(height: responsive.getSpacing(8)),
+
+                // Avatar section
+                GestureDetector(
+                  onTap: _showAvatarPicker,
+                  child: Stack(
+                    children: [
+                      Container(
+                        width: 120,
+                        height: 120,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.grey[200],
+                        ),
+                        child: ClipOval(
+                          child: Image.asset(
+                            selectedAvatar,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 0,
+                        right: 0,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF1976D2),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            HugeIcons.strokeRoundedEdit03,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 30),
+
+                // User info cards
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.grey.withOpacity(0.08),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 8,
+                    ),
+                    child: Column(
+                      children: [
+                        _buildEditableInfoCard(
+                          'Full Name',
+                          _fullNameController,
+                          _isEditingFullName,
+                          () async {
+                            if (_isEditingFullName) {
+                              await _updateFullName();
+                            }
+                            setState(() {
+                              _isEditingFullName = !_isEditingFullName;
+                            });
+                          },
+                          icon: HugeIcons.strokeRoundedUser03,
+                        ),
+                        _buildDivider(),
+                        _buildEqualInfoCard(
+                          'Student Number',
+                          userData['studentNumber'] ?? 'Loading...',
+                          icon: HugeIcons.strokeRoundedIdentityCard,
+                        ),
+                        _buildDivider(),
+                        _buildEditableDropdownTopLabelCard(
+                          label: 'Course',
+                          icon: HugeIcons.strokeRoundedBook02,
+                          isEditing: _isEditingCourse,
+                          currentValue: userData['course'],
+                          items: _courses,
+                          tempValue: _tempCourse,
+                          onChanged: (val) => setState(() => _tempCourse = val),
+                          onEdit: () async {
+                            if (_isEditingCourse) {
+                              await _updateCourse();
+                            }
+                            setState(
+                              () => _isEditingCourse = !_isEditingCourse,
+                            );
+                          },
+                        ),
+                        _buildDivider(),
+                        _buildEqualInfoCard(
+                          'College',
+                          userData['college'] ?? 'Not set',
+                          icon: HugeIcons.strokeRoundedMortarboard02,
+                        ),
+                        _buildDivider(),
+                        _buildEditableDropdownTopLabelCard(
+                          label: 'Year Level',
+                          icon: HugeIcons.strokeRoundedCalendar02,
+                          isEditing: _isEditingYearLevel,
+                          currentValue: userData['yearLevel'],
+                          items: _yearLevels,
+                          tempValue: _tempYearLevel,
+                          onChanged:
+                              (val) => setState(() => _tempYearLevel = val),
+                          onEdit: () async {
+                            if (_isEditingYearLevel) {
+                              await _updateYearLevel();
+                            }
+                            setState(
+                              () => _isEditingYearLevel = !_isEditingYearLevel,
+                            );
+                          },
+                        ),
+                        _buildDivider(),
+                        _buildEqualInfoCard(
+                          'Semester',
+                          _semesterLabelFromMeta ??
+                              (userData['semester'] ?? 'Not set'),
+                          icon: HugeIcons.strokeRoundedCalendar02,
+                        ),
+                        _buildDivider(),
+                        _buildEditableInfoCard(
+                          'Email',
+                          _emailController,
+                          _isEditingEmail,
+                          () async {
+                            if (_isEditingEmail) {
+                              await _updateEmail();
+                            }
+                            setState(() {
+                              _isEditingEmail = !_isEditingEmail;
+                            });
+                          },
+                          icon: HugeIcons.strokeRoundedMail01,
+                        ),
+                        _buildDivider(),
+                        _buildEditableInfoCard(
+                          'Phone Number',
+                          _phoneController,
+                          _isEditingPhone,
+                          () async {
+                            if (_isEditingPhone) {
+                              await _updatePhoneNumber();
+                            }
+                            setState(() {
+                              _isEditingPhone = !_isEditingPhone;
+                            });
+                          },
+                          icon: HugeIcons.strokeRoundedCall02,
+                        ),
+                        _buildDivider(),
+                        _buildEditableInfoCard(
+                          'Guardian Name',
+                          _guardianNameController,
+                          _isEditingGuardianName,
+                          () async {
+                            if (_isEditingGuardianName) {
+                              await _updateGuardianName();
+                            }
+                            setState(() {
+                              _isEditingGuardianName = !_isEditingGuardianName;
+                            });
+                          },
+                          icon: HugeIcons.strokeRoundedUser03,
+                        ),
+                        _buildDivider(),
+                        _buildEditableInfoCard(
+                          'Guardian Phone Number',
+                          _guardianPhoneController,
+                          _isEditingGuardianPhone,
+                          () async {
+                            if (_isEditingGuardianPhone) {
+                              await _updateGuardianPhone();
+                            }
+                            setState(() {
+                              _isEditingGuardianPhone =
+                                  !_isEditingGuardianPhone;
+                            });
+                          },
+                          icon: HugeIcons.strokeRoundedCall02,
+                        ),
+                        _buildDivider(),
+                        _buildEditableInfoCard(
+                          'House Number',
+                          _houseNumberController,
+                          _isEditingHouseNumber,
+                          () async {
+                            if (_isEditingHouseNumber) {
+                              await _updateHouseNumber();
+                            }
+                            setState(() {
+                              _isEditingHouseNumber = !_isEditingHouseNumber;
+                            });
+                          },
+                          icon: HugeIcons.strokeRoundedHome09,
+                        ),
+                        _buildDivider(),
+                        _buildEditableInfoCard(
+                          'Street',
+                          _streetController,
+                          _isEditingStreet,
+                          () async {
+                            if (_isEditingStreet) {
+                              await _updateStreet();
+                            }
+                            setState(() {
+                              _isEditingStreet = !_isEditingStreet;
+                            });
+                          },
+                          icon: HugeIcons.strokeRoundedNavigator01,
+                        ),
+                        _buildDivider(),
+                        _buildEditableInfoCard(
+                          'Barangay',
+                          _barangayController,
+                          _isEditingBarangay,
+                          () async {
+                            if (_isEditingBarangay) {
+                              await _updateBarangay();
+                            }
+                            setState(() {
+                              _isEditingBarangay = !_isEditingBarangay;
+                            });
+                          },
+                          icon: HugeIcons.strokeRoundedCity03,
+                        ),
+                        _buildDivider(),
+                        _buildEditableInfoCard(
+                          'City',
+                          _cityController,
+                          _isEditingCity,
+                          () async {
+                            if (_isEditingCity) {
+                              await _updateCity();
+                            }
+                            setState(() {
+                              _isEditingCity = !_isEditingCity;
+                            });
+                          },
+                          icon: HugeIcons.strokeRoundedCity02,
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              )
-            else
-              Align(
-                alignment: Alignment.centerLeft,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(
-                    responsive.getBorderRadius(20),
-                  ),
-                  onTap: _onTapChangeMood,
-                  child: Chip(
-                    backgroundColor: Colors.grey.shade100,
-                    label: Text(
-                      'Set your mood',
-                      style: GoogleFonts.poppins(
-                        color: Colors.grey.shade700,
-                        fontWeight: FontWeight.w500,
-                        fontSize: responsive.getFontSize(14),
-                      ),
-                    ),
-                    avatar: Icon(
-                      Icons.mood,
-                      color: Color(0xFF1976D2),
-                      size: responsive.getIconSize(18),
-                    ),
-                    shape: StadiumBorder(
-                      side: BorderSide(color: Colors.grey.shade300),
+
+                const Padding(padding: EdgeInsets.only(bottom: 20)),
+
+                //bio
+                Card(
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: Color(0xFF1976D2).withOpacity(0.08),
                     ),
                   ),
-                ),
-              ),
-
-            SizedBox(height: responsive.getSpacing(8)),
-
-            // Avatar section
-            GestureDetector(
-              onTap: _showAvatarPicker,
-              child: Stack(
-                children: [
-                  Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.grey[200],
+                  color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 8,
                     ),
-                    child: ClipOval(
-                      child: Image.asset(selectedAvatar, fit: BoxFit.contain),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF1976D2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        HugeIcons.strokeRoundedEdit03,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 30),
-
-            // User info cards
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withOpacity(0.08),
-                    blurRadius: 8,
-                    offset: Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                child: Column(
-                  children: [
-                    _buildEditableInfoCard(
-                      'Full Name',
-                      _fullNameController,
-                      _isEditingFullName,
-                      () async {
-                        if (_isEditingFullName) {
-                          await _updateFullName();
-                        }
-                        setState(() {
-                          _isEditingFullName = !_isEditingFullName;
-                        });
-                      },
-                      icon: HugeIcons.strokeRoundedUser03,
-                    ),
-                    _buildDivider(),
-                    _buildEqualInfoCard(
-                      'Student Number',
-                      userData['studentNumber'] ?? 'Loading...',
-                      icon: HugeIcons.strokeRoundedIdentityCard,
-                    ),
-                    _buildDivider(),
-                    _buildEditableDropdownTopLabelCard(
-                      label: 'Course',
-                      icon: HugeIcons.strokeRoundedBook02,
-                      isEditing: _isEditingCourse,
-                      currentValue: userData['course'],
-                      items: _courses,
-                      tempValue: _tempCourse,
-                      onChanged: (val) => setState(() => _tempCourse = val),
-                      onEdit: () async {
-                        if (_isEditingCourse) {
-                          await _updateCourse();
-                        }
-                        setState(() => _isEditingCourse = !_isEditingCourse);
-                      },
-                    ),
-                    _buildDivider(),
-                    _buildEqualInfoCard(
-                      'College',
-                      userData['college'] ?? 'Not set',
-                      icon: HugeIcons.strokeRoundedMortarboard02,
-                    ),
-                    _buildDivider(),
-                    _buildEditableDropdownTopLabelCard(
-                      label: 'Year Level',
-                      icon: HugeIcons.strokeRoundedCalendar02,
-                      isEditing: _isEditingYearLevel,
-                      currentValue: userData['yearLevel'],
-                      items: _yearLevels,
-                      tempValue: _tempYearLevel,
-                      onChanged: (val) => setState(() => _tempYearLevel = val),
-                      onEdit: () async {
-                        if (_isEditingYearLevel) {
-                          await _updateYearLevel();
-                        }
-                        setState(
-                          () => _isEditingYearLevel = !_isEditingYearLevel,
-                        );
-                      },
-                    ),
-                    _buildDivider(),
-                    _buildEqualInfoCard(
-                      'Semester',
-                      _semesterLabelFromMeta ??
-                          (userData['semester'] ?? 'Not set'),
-                      icon: HugeIcons.strokeRoundedCalendar02,
-                    ),
-                    _buildDivider(),
-                    _buildEditableInfoCard(
-                      'Email',
-                      _emailController,
-                      _isEditingEmail,
-                      () async {
-                        if (_isEditingEmail) {
-                          await _updateEmail();
-                        }
-                        setState(() {
-                          _isEditingEmail = !_isEditingEmail;
-                        });
-                      },
-                      icon: HugeIcons.strokeRoundedMail01,
-                    ),
-                    _buildDivider(),
-                    _buildEditableInfoCard(
-                      'Phone Number',
-                      _phoneController,
-                      _isEditingPhone,
-                      () async {
-                        if (_isEditingPhone) {
-                          await _updatePhoneNumber();
-                        }
-                        setState(() {
-                          _isEditingPhone = !_isEditingPhone;
-                        });
-                      },
-                      icon: HugeIcons.strokeRoundedCall02,
-                    ),
-                    _buildDivider(),
-                    _buildEditableInfoCard(
-                      'Guardian Name',
-                      _guardianNameController,
-                      _isEditingGuardianName,
-                      () async {
-                        if (_isEditingGuardianName) {
-                          await _updateGuardianName();
-                        }
-                        setState(() {
-                          _isEditingGuardianName = !_isEditingGuardianName;
-                        });
-                      },
-                      icon: HugeIcons.strokeRoundedUser03,
-                    ),
-                    _buildDivider(),
-                    _buildEditableInfoCard(
-                      'Guardian Phone Number',
-                      _guardianPhoneController,
-                      _isEditingGuardianPhone,
-                      () async {
-                        if (_isEditingGuardianPhone) {
-                          await _updateGuardianPhone();
-                        }
-                        setState(() {
-                          _isEditingGuardianPhone = !_isEditingGuardianPhone;
-                        });
-                      },
-                      icon: HugeIcons.strokeRoundedCall02,
-                    ),
-                    _buildDivider(),
-                    _buildEditableInfoCard(
-                      'House Number',
-                      _houseNumberController,
-                      _isEditingHouseNumber,
-                      () async {
-                        if (_isEditingHouseNumber) {
-                          await _updateHouseNumber();
-                        }
-                        setState(() {
-                          _isEditingHouseNumber = !_isEditingHouseNumber;
-                        });
-                      },
-                      icon: HugeIcons.strokeRoundedHome09,
-                    ),
-                    _buildDivider(),
-                    _buildEditableInfoCard(
-                      'Street',
-                      _streetController,
-                      _isEditingStreet,
-                      () async {
-                        if (_isEditingStreet) {
-                          await _updateStreet();
-                        }
-                        setState(() {
-                          _isEditingStreet = !_isEditingStreet;
-                        });
-                      },
-                      icon: HugeIcons.strokeRoundedNavigator01,
-                    ),
-                    _buildDivider(),
-                    _buildEditableInfoCard(
-                      'Barangay',
-                      _barangayController,
-                      _isEditingBarangay,
-                      () async {
-                        if (_isEditingBarangay) {
-                          await _updateBarangay();
-                        }
-                        setState(() {
-                          _isEditingBarangay = !_isEditingBarangay;
-                        });
-                      },
-                      icon: HugeIcons.strokeRoundedCity03,
-                    ),
-                    _buildDivider(),
-                    _buildEditableInfoCard(
-                      'City',
-                      _cityController,
-                      _isEditingCity,
-                      () async {
-                        if (_isEditingCity) {
-                          await _updateCity();
-                        }
-                        setState(() {
-                          _isEditingCity = !_isEditingCity;
-                        });
-                      },
-                      icon: HugeIcons.strokeRoundedCity02,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            const Padding(padding: EdgeInsets.only(bottom: 20)),
-
-            //bio
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: Color(0xFF1976D2).withOpacity(0.08)),
-              ),
-              color: Colors.white,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 7,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 7,
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Icon(
-                                HugeIcons.strokeRoundedInformationCircle,
-                                color: Color(0xFF1976D2),
-                                size: 22,
+                              Row(
+                                children: [
+                                  Icon(
+                                    HugeIcons.strokeRoundedInformationCircle,
+                                    color: Color(0xFF1976D2),
+                                    size: 22,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    'Bio',
+                                    style: GoogleFonts.poppins(
+                                      color: Colors.grey[600],
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'Bio',
-                                style: GoogleFonts.poppins(
-                                  color: Colors.grey[600],
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
+                              IconButton(
+                                icon: Icon(
+                                  _isEditingBio
+                                      ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                      : HugeIcons.strokeRoundedEdit03,
+                                  size: 20,
+                                  color:
+                                      _isEditingBio
+                                          ? Colors.green
+                                          : Color(0xFF1976D2),
                                 ),
+                                onPressed: () async {
+                                  if (_isEditingBio) {
+                                    await _updateBio();
+                                  }
+                                  setState(() {
+                                    _isEditingBio = !_isEditingBio;
+                                  });
+                                },
                               ),
                             ],
                           ),
-                          IconButton(
-                            icon: Icon(
-                              _isEditingBio
-                                  ? HugeIcons.strokeRoundedCheckmarkCircle02
-                                  : HugeIcons.strokeRoundedEdit03,
-                              size: 20,
-                              color:
-                                  _isEditingBio
-                                      ? Colors.green
-                                      : Color(0xFF1976D2),
-                            ),
-                            onPressed: () async {
-                              if (_isEditingBio) {
-                                await _updateBio();
-                              }
-                              setState(() {
-                                _isEditingBio = !_isEditingBio;
-                              });
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap:
-                          !_isEditingBio
-                              ? () {
-                                setState(() {
-                                  _isEditingBio = true;
-                                });
-                              }
-                              : null,
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                          left: 7,
-                          right: 7,
-                          bottom: 12,
                         ),
-                        child: TextField(
-                          controller: _bioController,
-                          style: GoogleFonts.poppins(fontSize: 16),
-                          maxLines: 3,
-                          enabled: _isEditingBio,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) async {
-                            if (_isEditingBio) {
-                              await _updateBio();
-                              if (mounted) {
-                                setState(() => _isEditingBio = false);
-                              }
-                            }
-                          },
-                          decoration: InputDecoration(
-                            hintText: 'Write something about yourself...',
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: Colors.grey[300]!),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap:
+                              !_isEditingBio
+                                  ? () {
+                                    setState(() {
+                                      _isEditingBio = true;
+                                    });
+                                  }
+                                  : null,
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              left: 7,
+                              right: 7,
+                              bottom: 12,
                             ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(
-                                color:
+                            child: TextField(
+                              controller: _bioController,
+                              style: GoogleFonts.poppins(fontSize: 16),
+                              maxLines: 3,
+                              enabled: _isEditingBio,
+                              textInputAction: TextInputAction.done,
+                              onSubmitted: (_) async {
+                                if (_isEditingBio) {
+                                  await _updateBio();
+                                  if (mounted) {
+                                    setState(() => _isEditingBio = false);
+                                  }
+                                }
+                              },
+                              decoration: InputDecoration(
+                                hintText: 'Write something about yourself...',
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(
+                                    color: Colors.grey[300]!,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(
+                                    color:
+                                        _isEditingBio
+                                            ? Colors.blue
+                                            : Colors.grey[300]!,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: const BorderSide(
+                                    color: Colors.blue,
+                                  ),
+                                ),
+                                disabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(
+                                    color: Colors.grey[300]!,
+                                  ),
+                                ),
+                                contentPadding: const EdgeInsets.all(12),
+                                filled: !_isEditingBio,
+                                fillColor:
                                     _isEditingBio
-                                        ? Colors.blue
-                                        : Colors.grey[300]!,
+                                        ? Colors.white
+                                        : Colors.grey[50],
                               ),
                             ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: const BorderSide(color: Colors.blue),
-                            ),
-                            disabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(8),
-                              borderSide: BorderSide(color: Colors.grey[300]!),
-                            ),
-                            contentPadding: const EdgeInsets.all(12),
-                            filled: !_isEditingBio,
-                            fillColor:
-                                _isEditingBio ? Colors.white : Colors.grey[50],
                           ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
+        NoInternetOverlay(show: !_hasInternet),
+      ],
     );
   }
 
@@ -1974,6 +2029,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void dispose() {
     _debounce?.cancel();
     _metadataSubscription?.cancel();
+    _connectivitySubscription.cancel();
     _bioController.dispose();
     _fullNameController.dispose();
     _emailController.dispose();

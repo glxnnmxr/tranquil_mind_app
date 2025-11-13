@@ -12,6 +12,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:lottie/lottie.dart';
 import 'package:tranquil/utils/responsive_utils.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
+import 'dart:async';
 
 class LoginPage extends StatefulWidget {
   LoginPage({super.key});
@@ -27,7 +29,6 @@ class _LoginPageState extends State<LoginPage> {
   final studentnumberController = TextEditingController();
   final passwordController = TextEditingController();
 
-
   bool _obscurePassword = true;
 
   bool _isForgotPressed = false;
@@ -40,6 +41,42 @@ class _LoginPageState extends State<LoginPage> {
   bool _passwordError = false;
   bool _studentNumberInvalid = false;
   bool _passwordInvalid = false;
+  bool _hasInternet = true;
+  late final Connectivity _connectivity;
+  late final StreamSubscription<List<ConnectivityResult>>
+  _connectivitySubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _connectivity = Connectivity();
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateInternetStatus,
+    );
+    _checkInternet();
+  }
+
+  @override
+  void dispose() {
+    studentnumberController.dispose();
+    passwordController.dispose();
+    _connectivitySubscription.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkInternet() async {
+    final results = await _connectivity.checkConnectivity();
+    _updateInternetStatus(results);
+  }
+
+  void _updateInternetStatus(List<ConnectivityResult> results) {
+    final hasInternet = results.any((r) => r != ConnectivityResult.none);
+    if (mounted) {
+      setState(() {
+        _hasInternet = hasInternet;
+      });
+    }
+  }
 
   Future<void> signUserIn() async {
     final connectivityResult = await Connectivity().checkConnectivity();
@@ -550,6 +587,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           ),
+        NoInternetOverlay(show: !_hasInternet),
       ],
     );
   }

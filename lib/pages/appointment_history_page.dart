@@ -5,6 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:tranquil/utils/responsive_utils.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
+import 'dart:async';
 
 String _normalizeStatus(Map<String, dynamic> data) {
   final raw = (data['status'] ?? '').toString().toLowerCase().trim();
@@ -51,361 +54,436 @@ String _statusTextNormalized(String status) {
   }
 }
 
-class AppointmentHistoryPage extends StatelessWidget {
+class AppointmentHistoryPage extends StatefulWidget {
+  @override
+  _AppointmentHistoryPageState createState() => _AppointmentHistoryPageState();
+}
+
+class _AppointmentHistoryPageState extends State<AppointmentHistoryPage> {
+  bool _hasInternet = true;
+  late Connectivity _connectivity;
+  late StreamSubscription<List<ConnectivityResult>> _connectivitySubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _connectivity = Connectivity();
+    _checkInternet();
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateInternetStatus,
+    );
+  }
+
+  Future<void> _checkInternet() async {
+    final result = await _connectivity.checkConnectivity();
+    _updateInternetStatus(result);
+  }
+
+  void _updateInternetStatus(List<ConnectivityResult> result) {
+    setState(() {
+      _hasInternet = !result.contains(ConnectivityResult.none);
+    });
+  }
+
+  @override
+  void dispose() {
+    _connectivitySubscription.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final responsive = context.responsive;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      return Scaffold(
-        appBar: AppBar(
-          title: Text(
-            'Appointment History',
-            style: GoogleFonts.poppins(fontSize: responsive.getFontSize(18)),
+      return Stack(
+        children: [
+          Scaffold(
+            appBar: AppBar(
+              title: Text(
+                'Appointment History',
+                style: GoogleFonts.poppins(
+                  fontSize: responsive.getFontSize(18),
+                ),
+              ),
+            ),
+            body: Center(
+              child: Text(
+                'Not logged in',
+                style: GoogleFonts.poppins(
+                  fontSize: responsive.getFontSize(16),
+                ),
+              ),
+            ),
           ),
-        ),
-        body: Center(
-          child: Text(
-            'Not logged in',
-            style: GoogleFonts.poppins(fontSize: responsive.getFontSize(16)),
-          ),
-        ),
+          NoInternetOverlay(show: !_hasInternet),
+        ],
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: IconThemeData(color: Color(0xFF1976D2)),
-        leading: IconButton(
-          icon: Icon(
-            HugeIcons.strokeRoundedArrowLeft02,
-            color: Color(0xFF1976D2),
-            size: responsive.getIconSize(30),
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Appointment History',
-          style: GoogleFonts.poppins(
-            color: const Color(0xFF22215B),
-            fontWeight: FontWeight.bold,
-            fontSize: responsive.getFontSize(20),
-          ),
-        ),
-        centerTitle: true,
-      ),
-      backgroundColor: Colors.white,
-      body: StreamBuilder<QuerySnapshot>(
-        stream:
-            FirebaseFirestore.instance
-                .collection('appointments')
-                .where('userId', isEqualTo: user.uid)
-                .orderBy('createdAt', descending: true)
-                .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator());
-          }
-          if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
-            return Center(
-              child: Text(
-                'No appointment history.',
-                style: GoogleFonts.poppins(),
+    return Stack(
+      children: [
+        Scaffold(
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            iconTheme: IconThemeData(color: Color(0xFF1976D2)),
+            leading: IconButton(
+              icon: Icon(
+                HugeIcons.strokeRoundedArrowLeft02,
+                color: Color(0xFF1976D2),
+                size: responsive.getIconSize(30),
               ),
-            );
-          }
-          final docs = snapshot.data!.docs;
-          return ListView.separated(
-            padding: const EdgeInsets.all(24),
-            itemCount: docs.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 16),
-            itemBuilder: (context, i) {
-              final appt = docs[i].data() as Map<String, dynamic>;
-              final docId = docs[i].id;
-              final normalized = _normalizeStatus(appt);
-              final fullName =
-                  (appt['fullName'] ?? appt['userName'] ?? '').toString();
-              final studentStatus = (appt['studentStatus'] ?? '').toString();
-              final statusColor = _statusColorNormalized(normalized);
-              final statusText = _statusTextNormalized(normalized);
-
-              Widget card = _AnimatedTapCard(
-                onTap: () {
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder:
-                        (context) => AppointmentDetailModal(appointment: appt),
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: statusColor.withOpacity(0.18),
-                      width: 1.2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: statusColor.withOpacity(0.08),
-                        blurRadius: 8,
-                        offset: Offset(0, 2),
-                      ),
-                    ],
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: Text(
+              'Appointment History',
+              style: GoogleFonts.poppins(
+                color: const Color(0xFF22215B),
+                fontWeight: FontWeight.bold,
+                fontSize: responsive.getFontSize(20),
+              ),
+            ),
+            centerTitle: true,
+          ),
+          backgroundColor: Colors.white,
+          body: StreamBuilder<QuerySnapshot>(
+            stream:
+                FirebaseFirestore.instance
+                    .collection('appointments')
+                    .where('userId', isEqualTo: user.uid)
+                    .orderBy('createdAt', descending: true)
+                    .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return Center(child: CircularProgressIndicator());
+              }
+              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                return Center(
+                  child: Text(
+                    'No appointment history.',
+                    style: GoogleFonts.poppins(),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+                );
+              }
+              final docs = snapshot.data!.docs;
+              return ListView.separated(
+                padding: const EdgeInsets.all(24),
+                itemCount: docs.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 16),
+                itemBuilder: (context, i) {
+                  final appt = docs[i].data() as Map<String, dynamic>;
+                  final docId = docs[i].id;
+                  final normalized = _normalizeStatus(appt);
+                  final fullName =
+                      (appt['fullName'] ?? appt['userName'] ?? '').toString();
+                  final studentStatus =
+                      (appt['studentStatus'] ?? '').toString();
+                  final statusColor = _statusColorNormalized(normalized);
+                  final statusText = _statusTextNormalized(normalized);
+
+                  Widget card = _AnimatedTapCard(
+                    onTap: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder:
+                            (context) =>
+                                AppointmentDetailModal(appointment: appt),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: statusColor.withOpacity(0.18),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: statusColor.withOpacity(0.08),
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Icon(
-                                      Icons.person,
-                                      color: Color(0xFF1976D2),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'Name: ' + fullName,
-                                        style: GoogleFonts.poppins(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                          color: Color(0xFF22215B),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.person,
+                                          color: Color(0xFF1976D2),
                                         ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Name: ' + fullName,
+                                            style: GoogleFonts.poppins(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                              color: Color(0xFF22215B),
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.event,
+                                          color: Color(0xFF1976D2),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Date: ${appt['date'] ?? ''}',
+                                            style: GoogleFonts.poppins(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                              color: Color(0xFF22215B),
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.access_time,
+                                          color: Color(0xFF1976D2),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Time: ${appt['time'] ?? ''}',
+                                            style: GoogleFonts.poppins(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 16,
+                                              color: Color(0xFF22215B),
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    Icon(Icons.event, color: Color(0xFF1976D2)),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'Date: ${appt['date'] ?? ''}',
-                                        style: GoogleFonts.poppins(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                          color: Color(0xFF22215B),
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                              ),
+                              const SizedBox(width: 12),
+                              Flexible(
+                                flex: 0,
+                                child: Container(
+                                  constraints: BoxConstraints(maxWidth: 100),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: statusColor.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    statusText,
+                                    style: GoogleFonts.poppins(
+                                      color: statusColor,
+                                      fontWeight: FontWeight.bold,
                                     ),
-                                  ],
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    softWrap: false,
+                                  ),
                                 ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.access_time,
-                                      color: Color(0xFF1976D2),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        'Time: ${appt['time'] ?? ''}',
-                                        style: GoogleFonts.poppins(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                          color: Color(0xFF22215B),
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'Reason:',
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
-                          const SizedBox(width: 12),
-                          Flexible(
-                            flex: 0,
-                            child: Container(
-                              constraints: BoxConstraints(maxWidth: 100),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
+                          Text(
+                            appt['reason'] ?? '',
+                            style: GoogleFonts.poppins(),
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.info_outline,
+                                color: Color(0xFF1976D2),
                               ),
-                              decoration: BoxDecoration(
-                                color: statusColor.withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                statusText,
-                                style: GoogleFonts.poppins(
-                                  color: statusColor,
-                                  fontWeight: FontWeight.bold,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Status: ' +
+                                      (appt['status']?.toString() ?? ''),
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    color: Color(0xFF22215B),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                softWrap: false,
                               ),
-                            ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.verified_outlined,
+                                color: Color(0xFF1976D2),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Student Status: ' + studentStatus,
+                                  style: GoogleFonts.poppins(
+                                    fontSize: 14,
+                                    color: Color(0xFF22215B),
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Reason:',
-                        style: GoogleFonts.poppins(fontWeight: FontWeight.w500),
-                      ),
-                      Text(appt['reason'] ?? '', style: GoogleFonts.poppins()),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Icon(Icons.info_outline, color: Color(0xFF1976D2)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Status: ' + (appt['status']?.toString() ?? ''),
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                color: Color(0xFF22215B),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.verified_outlined,
-                            color: Color(0xFF1976D2),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Student Status: ' + studentStatus,
-                              style: GoogleFonts.poppins(
-                                fontSize: 14,
-                                color: Color(0xFF22215B),
-                              ),
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
+                    ),
+                  );
 
-              if (normalized == 'accepted' ||
-                  normalized == 'declined' ||
-                  normalized == 'cancelled' ||
-                  normalized == 'completed') {
-                return Dismissible(
-                  key: ValueKey(docId),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    color: Colors.red,
-                    child: Icon(Icons.delete, color: Colors.white, size: 32),
-                  ),
-                  confirmDismiss: (direction) async {
-                    return await showDialog<bool>(
-                          context: context,
-                          builder:
-                              (context) => AlertDialog(
-                                backgroundColor: Color(0xFFF7F8FA),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                title: Text(
-                                  'Delete Appointment',
-                                  style: GoogleFonts.poppins(
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF1976D2),
-                                    fontSize: 20,
-                                  ),
-                                ),
-                                content: Text(
-                                  'Are you sure you want to delete this appointment? This action cannot be undone.',
-                                  style: GoogleFonts.poppins(
-                                    color: Colors.grey[800],
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                actions: [
-                                  TextButton(
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      backgroundColor: Colors.grey,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 8,
-                                      ),
+                  if (normalized == 'accepted' ||
+                      normalized == 'declined' ||
+                      normalized == 'cancelled' ||
+                      normalized == 'completed') {
+                    return Dismissible(
+                      key: ValueKey(docId),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        color: Colors.red,
+                        child: Icon(
+                          Icons.delete,
+                          color: Colors.white,
+                          size: 32,
+                        ),
+                      ),
+                      confirmDismiss: (direction) async {
+                        return await showDialog<bool>(
+                              context: context,
+                              builder:
+                                  (context) => AlertDialog(
+                                    backgroundColor: Color(0xFFF7F8FA),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
                                     ),
-                                    onPressed:
-                                        () => Navigator.of(context).pop(false),
-                                    child: Text(
-                                      'Cancel',
+                                    title: Text(
+                                      'Delete Appointment',
                                       style: GoogleFonts.poppins(
                                         fontWeight: FontWeight.bold,
-                                        color: Colors.white,
+                                        color: Color(0xFF1976D2),
+                                        fontSize: 20,
                                       ),
                                     ),
-                                  ),
-                                  TextButton(
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      backgroundColor: Colors.red,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                        vertical: 8,
-                                      ),
-                                    ),
-                                    onPressed:
-                                        () => Navigator.of(context).pop(true),
-                                    child: Text(
-                                      'Delete',
+                                    content: Text(
+                                      'Are you sure you want to delete this appointment? This action cannot be undone.',
                                       style: GoogleFonts.poppins(
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.white,
+                                        color: Colors.grey[800],
+                                        fontSize: 15,
                                       ),
                                     ),
+                                    actions: [
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: Colors.white,
+                                          backgroundColor: Colors.grey,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        onPressed:
+                                            () => Navigator.of(
+                                              context,
+                                            ).pop(false),
+                                        child: Text(
+                                          'Cancel',
+                                          style: GoogleFonts.poppins(
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          foregroundColor: Colors.white,
+                                          backgroundColor: Colors.red,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        onPressed:
+                                            () =>
+                                                Navigator.of(context).pop(true),
+                                        child: Text(
+                                          'Delete',
+                                          style: GoogleFonts.poppins(
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                        ) ??
-                        false;
-                  },
-                  onDismissed: (direction) async {
-                    await FirebaseFirestore.instance
-                        .collection('appointments')
-                        .doc(docId)
-                        .delete();
-                  },
-                  child: card,
-                );
-              } else {
-                return card;
-              }
+                            ) ??
+                            false;
+                      },
+                      onDismissed: (direction) async {
+                        await FirebaseFirestore.instance
+                            .collection('appointments')
+                            .doc(docId)
+                            .delete();
+                      },
+                      child: card,
+                    );
+                  } else {
+                    return card;
+                  }
+                },
+              );
             },
-          );
-        },
-      ),
+          ),
+        ),
+        NoInternetOverlay(show: !_hasInternet),
+      ],
     );
   }
 }

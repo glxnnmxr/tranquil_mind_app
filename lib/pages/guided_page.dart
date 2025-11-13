@@ -7,6 +7,9 @@ import 'package:flutter/scheduler.dart';
 import 'package:lottie/lottie.dart';
 import 'books_page.dart';
 import 'package:tranquil/utils/responsive_utils.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
+import 'dart:async';
 
 class _SelfLoveCategoryButton extends StatelessWidget {
   final IconData icon;
@@ -85,8 +88,44 @@ class _SelfLoveCategoryButton extends StatelessWidget {
   }
 }
 
-class GuidedPage extends StatelessWidget {
+class GuidedPage extends StatefulWidget {
   const GuidedPage({Key? key}) : super(key: key);
+
+  @override
+  _GuidedPageState createState() => _GuidedPageState();
+}
+
+class _GuidedPageState extends State<GuidedPage> {
+  bool _hasInternet = true;
+  late Connectivity _connectivity;
+  late StreamSubscription<List<ConnectivityResult>> _connectivitySubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _connectivity = Connectivity();
+    _checkInternet();
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateInternetStatus,
+    );
+  }
+
+  Future<void> _checkInternet() async {
+    final result = await _connectivity.checkConnectivity();
+    _updateInternetStatus(result);
+  }
+
+  void _updateInternetStatus(List<ConnectivityResult> result) {
+    setState(() {
+      _hasInternet = !result.contains(ConnectivityResult.none);
+    });
+  }
+
+  @override
+  void dispose() {
+    _connectivitySubscription.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1193,118 +1232,129 @@ class GuidedPage extends StatelessWidget {
       );
     }
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(
-            HugeIcons.strokeRoundedArrowLeft02,
-            color: Color(0xFF1976D2),
-            size: 30,
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Guided Meditation',
-          style: GoogleFonts.poppins(
-            color: const Color(0xFF22215B),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        centerTitle: true,
-      ),
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFF7F8FA), Color(0xFFE3E8F0)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-          child: Column(
-            children: [
-              const SizedBox(height: 50),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: guidedBoxes.length,
-                  separatorBuilder: (context, i) => const SizedBox(height: 30),
-                  itemBuilder: (context, i) {
-                    final box = guidedBoxes[i];
-                    if (i == 0) {
-                      // Relaxation box
-                      return _GuidedBox(
-                        box: box,
-                        onTap: () => _showRelaxationModal(context),
-                      );
-                    }
-                    if (i == 1) {
-                      // Focus Boost box
-                      return _GuidedBox(
-                        box: box,
-                        onTap: () => _showPomodoroModal(context),
-                      );
-                    }
-                    if (i == 2) {
-                      // Self-Love box
-                      return _GuidedBox(
-                        box: box,
-                        onTap: () => _showSelfLoveModal(context),
-                      );
-                    }
-                    if (i == 3) {
-                      // Books box
-                      return _GuidedBox(
-                        box: box,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            PageRouteBuilder(
-                              transitionDuration: const Duration(
-                                milliseconds: 350,
-                              ),
-                              pageBuilder:
-                                  (context, animation, secondaryAnimation) =>
-                                      const BooksPage(),
-                              transitionsBuilder: (
-                                context,
-                                animation,
-                                secondaryAnimation,
-                                child,
-                              ) {
-                                final scaleTween = Tween<double>(
-                                  begin: 0.95,
-                                  end: 1.0,
-                                ).chain(CurveTween(curve: Curves.easeOutBack));
-                                final fadeTween = Tween<double>(
-                                  begin: 0,
-                                  end: 1,
-                                ).chain(CurveTween(curve: Curves.easeOut));
-                                return FadeTransition(
-                                  opacity: animation.drive(fadeTween),
-                                  child: ScaleTransition(
-                                    scale: animation.drive(scaleTween),
-                                    child: child,
-                                  ),
-                                );
-                              },
-                            ),
-                          );
-                        },
-                      );
-                    }
-                    return _GuidedBox(box: box);
-                  },
-                ),
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(
+                HugeIcons.strokeRoundedArrowLeft02,
+                color: Color(0xFF1976D2),
+                size: 30,
               ),
-            ],
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: Text(
+              'Guided Meditation',
+              style: GoogleFonts.poppins(
+                color: const Color(0xFF22215B),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            centerTitle: true,
+          ),
+          body: Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFFF7F8FA), Color(0xFFE3E8F0)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
+              child: Column(
+                children: [
+                  const SizedBox(height: 50),
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: guidedBoxes.length,
+                      separatorBuilder:
+                          (context, i) => const SizedBox(height: 30),
+                      itemBuilder: (context, i) {
+                        final box = guidedBoxes[i];
+                        if (i == 0) {
+                          // Relaxation box
+                          return _GuidedBox(
+                            box: box,
+                            onTap: () => _showRelaxationModal(context),
+                          );
+                        }
+                        if (i == 1) {
+                          // Focus Boost box
+                          return _GuidedBox(
+                            box: box,
+                            onTap: () => _showPomodoroModal(context),
+                          );
+                        }
+                        if (i == 2) {
+                          // Self-Love box
+                          return _GuidedBox(
+                            box: box,
+                            onTap: () => _showSelfLoveModal(context),
+                          );
+                        }
+                        if (i == 3) {
+                          // Books box
+                          return _GuidedBox(
+                            box: box,
+                            onTap: () {
+                              Navigator.of(context).push(
+                                PageRouteBuilder(
+                                  transitionDuration: const Duration(
+                                    milliseconds: 350,
+                                  ),
+                                  pageBuilder:
+                                      (
+                                        context,
+                                        animation,
+                                        secondaryAnimation,
+                                      ) => const BooksPage(),
+                                  transitionsBuilder: (
+                                    context,
+                                    animation,
+                                    secondaryAnimation,
+                                    child,
+                                  ) {
+                                    final scaleTween = Tween<double>(
+                                      begin: 0.95,
+                                      end: 1.0,
+                                    ).chain(
+                                      CurveTween(curve: Curves.easeOutBack),
+                                    );
+                                    final fadeTween = Tween<double>(
+                                      begin: 0,
+                                      end: 1,
+                                    ).chain(CurveTween(curve: Curves.easeOut));
+                                    return FadeTransition(
+                                      opacity: animation.drive(fadeTween),
+                                      child: ScaleTransition(
+                                        scale: animation.drive(scaleTween),
+                                        child: child,
+                                      ),
+                                    );
+                                  },
+                                ),
+                              );
+                            },
+                          );
+                        }
+                        return _GuidedBox(box: box);
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-      ),
+        NoInternetOverlay(show: !_hasInternet),
+      ],
     );
   }
 }
@@ -1525,12 +1575,10 @@ class _CalmingAudioPlayerState extends State<CalmingAudioPlayer> {
           ? _breathTracks[_breathIndex].title
           : _musicTracks[_musicIndex].title;
 
-
   String get _currentQuote {
     if (_mode == _AudioMode.breath) {
       return 'Almost everything will work again if you unplug it for a few minutes, including you.';
     } else {
-     
       return 'Let the music carry your thoughts away and bring your focus back gently.';
     }
   }
@@ -2028,7 +2076,7 @@ class _CalmingAudioPlayerState extends State<CalmingAudioPlayer> {
               tooltip: '-5 seconds',
             ),
             const SizedBox(width: 16),
-         
+
             Container(
               width: 70,
               height: 70,
@@ -2420,7 +2468,7 @@ class _AudioModeToggle extends StatefulWidget {
 }
 
 class _AudioModeToggleState extends State<_AudioModeToggle> {
-  double _dragX = 0; 
+  double _dragX = 0;
   bool _dragging = false;
 
   void _finishDrag(Size size) {
@@ -2436,11 +2484,11 @@ class _AudioModeToggleState extends State<_AudioModeToggle> {
   @override
   Widget build(BuildContext context) {
     final bool isMusic = widget.mode == _AudioMode.music;
-    
+
     final Alignment baseAlign =
         isMusic ? Alignment.centerRight : Alignment.centerLeft;
     final double dragOffsetFactor =
-        (_dragging ? _dragX.clamp(-1, 1) : 0) * 0.45; 
+        (_dragging ? _dragX.clamp(-1, 1) : 0) * 0.45;
     final Alignment effectiveAlign = Alignment(
       (baseAlign.x == -1 ? -1 : 1) *
           (1 + dragOffsetFactor * (baseAlign.x == -1 ? 1 : -1)),
@@ -2457,13 +2505,10 @@ class _AudioModeToggleState extends State<_AudioModeToggle> {
         return GestureDetector(
           onHorizontalDragStart: (_) => setState(() => _dragging = true),
           onHorizontalDragUpdate: (d) {
-            setState(
-              () => _dragX += d.primaryDelta! / width * 2,
-            );
+            setState(() => _dragX += d.primaryDelta! / width * 2);
           },
           onHorizontalDragEnd: (_) => _finishDrag(Size(width, 52)),
           onTapUp: (d) {
-           
             final localX = d.localPosition.dx;
             final half = width / 2;
             final newMode =
@@ -2638,9 +2683,7 @@ class _PomodoroTimerState extends State<PomodoroTimer>
     try {
       await _alarmPlayer.stop();
       await _alarmPlayer.play(AssetSource(_alarmAsset));
-    } catch (e) {
-      
-    }
+    } catch (e) {}
   }
 
   void _showTaskDialog() async {

@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:tranquil/utils/responsive_utils.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
+import 'dart:async';
 
 class NotePage extends StatefulWidget {
   const NotePage({Key? key}) : super(key: key);
@@ -17,11 +20,40 @@ class _NotePageState extends State<NotePage> {
   List<Map<String, String>> _notes = [];
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   String? _studentNumber;
+  bool _hasInternet = true;
+  late final Connectivity _connectivity;
+  late final StreamSubscription<List<ConnectivityResult>>
+  _connectivitySubscription;
 
   @override
   void initState() {
     super.initState();
+    _connectivity = Connectivity();
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateInternetStatus,
+    );
+    _checkInternet();
     _loadStudentNumber();
+  }
+
+  Future<void> _checkInternet() async {
+    final results = await _connectivity.checkConnectivity();
+    _updateInternetStatus(results);
+  }
+
+  void _updateInternetStatus(List<ConnectivityResult> results) {
+    final hasInternet = results.any((r) => r != ConnectivityResult.none);
+    if (mounted) {
+      setState(() {
+        _hasInternet = hasInternet;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _connectivitySubscription.cancel();
+    super.dispose();
   }
 
   Future<void> _loadStudentNumber() async {
@@ -450,110 +482,117 @@ class _NotePageState extends State<NotePage> {
   @override
   Widget build(BuildContext context) {
     final responsive = context.responsive;
-    return Scaffold(
-      backgroundColor: Color(0xFFF7F8FA),
-      appBar: AppBar(
-        title: Text(
-          'Notes',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF22215B),
-            fontSize: responsive.getFontSize(18),
-          ),
-        ),
-        backgroundColor: Colors.white,
-        iconTheme: const IconThemeData(color: Color(0xFF1976D2)),
-        elevation: 0,
-        centerTitle: false,
-        leading: InkResponse(
-          onTap: () async {
-            await HapticFeedback.lightImpact();
-            Navigator.pop(context);
-          },
-          child: Icon(
-            HugeIcons.strokeRoundedArrowLeft02,
-            color: Color(0xFF1976D2),
-            size: responsive.getIconSize(30),
-          ),
-          radius: responsive.scaleWidth(24),
-          highlightShape: BoxShape.circle,
-        ),
-        automaticallyImplyLeading: false,
-      ),
-      body:
-          _notes.isEmpty
-              ? Center(
-                child: Text(
-                  'No notes yet. Tap + to add a note.',
-                  style: GoogleFonts.poppins(
-                    color: Color(0xFF22215B),
-                    fontSize: responsive.getFontSize(16),
-                  ),
-                ),
-              )
-              : ListView.builder(
-                padding: EdgeInsets.symmetric(
-                  horizontal: responsive.getPadding(16),
-                  vertical: responsive.getSpacing(24),
-                ),
-                itemCount: _notes.length,
-                itemBuilder: (context, index) {
-                  final note = _notes[index];
-                  return Card(
-                    elevation: responsive.getElevation(1),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        responsive.getBorderRadius(12),
-                      ),
-                    ),
-                    color: Colors.white,
-                    margin: EdgeInsets.only(bottom: responsive.getSpacing(16)),
-                    child: ListTile(
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: responsive.getPadding(20),
-                        vertical: responsive.getSpacing(12),
-                      ),
-                      title: Text(
-                        note['title'] ?? '',
-                        style: GoogleFonts.poppins(
-                          fontWeight: FontWeight.w600,
-                          fontSize: responsive.getFontSize(15),
-                          color: Color(0xFF22215B),
-                        ),
-                      ),
-                      subtitle: Text(
-                        (note['content'] ?? '').isEmpty
-                            ? ''
-                            : (note['content']!.length > 50
-                                ? note['content']!.substring(0, 50) + '...'
-                                : note['content']!),
-                        style: GoogleFonts.poppins(
-                          fontSize: responsive.getFontSize(13),
-                          color: Color(0xFF22215B),
-                        ),
-                      ),
-                      onTap: () => _showNote(note, index),
-                      trailing: IconButton(
-                        icon: const Icon(
-                          HugeIcons.strokeRoundedDelete02,
-                          color: Colors.red,
-                        ),
-                        onPressed: () => _deleteNote(index),
-                      ),
-                    ),
-                  );
-                },
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: Color(0xFFF7F8FA),
+          appBar: AppBar(
+            title: Text(
+              'Notes',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF22215B),
+                fontSize: responsive.getFontSize(18),
               ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _addOrEditNote(),
-        backgroundColor: Colors.white,
-        child: const Icon(
-          HugeIcons.strokeRoundedAdd01,
-          color: const Color(0xFF1976D2),
+            ),
+            backgroundColor: Colors.white,
+            iconTheme: const IconThemeData(color: Color(0xFF1976D2)),
+            elevation: 0,
+            centerTitle: false,
+            leading: InkResponse(
+              onTap: () async {
+                await HapticFeedback.lightImpact();
+                Navigator.pop(context);
+              },
+              child: Icon(
+                HugeIcons.strokeRoundedArrowLeft02,
+                color: Color(0xFF1976D2),
+                size: responsive.getIconSize(30),
+              ),
+              radius: responsive.scaleWidth(24),
+              highlightShape: BoxShape.circle,
+            ),
+            automaticallyImplyLeading: false,
+          ),
+          body:
+              _notes.isEmpty
+                  ? Center(
+                    child: Text(
+                      'No notes yet. Tap + to add a note.',
+                      style: GoogleFonts.poppins(
+                        color: Color(0xFF22215B),
+                        fontSize: responsive.getFontSize(16),
+                      ),
+                    ),
+                  )
+                  : ListView.builder(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: responsive.getPadding(16),
+                      vertical: responsive.getSpacing(24),
+                    ),
+                    itemCount: _notes.length,
+                    itemBuilder: (context, index) {
+                      final note = _notes[index];
+                      return Card(
+                        elevation: responsive.getElevation(1),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            responsive.getBorderRadius(12),
+                          ),
+                        ),
+                        color: Colors.white,
+                        margin: EdgeInsets.only(
+                          bottom: responsive.getSpacing(16),
+                        ),
+                        child: ListTile(
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: responsive.getPadding(20),
+                            vertical: responsive.getSpacing(12),
+                          ),
+                          title: Text(
+                            note['title'] ?? '',
+                            style: GoogleFonts.poppins(
+                              fontWeight: FontWeight.w600,
+                              fontSize: responsive.getFontSize(15),
+                              color: Color(0xFF22215B),
+                            ),
+                          ),
+                          subtitle: Text(
+                            (note['content'] ?? '').isEmpty
+                                ? ''
+                                : (note['content']!.length > 50
+                                    ? note['content']!.substring(0, 50) + '...'
+                                    : note['content']!),
+                            style: GoogleFonts.poppins(
+                              fontSize: responsive.getFontSize(13),
+                              color: Color(0xFF22215B),
+                            ),
+                          ),
+                          onTap: () => _showNote(note, index),
+                          trailing: IconButton(
+                            icon: const Icon(
+                              HugeIcons.strokeRoundedDelete02,
+                              color: Colors.red,
+                            ),
+                            onPressed: () => _deleteNote(index),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          floatingActionButton: FloatingActionButton(
+            onPressed: () => _addOrEditNote(),
+            backgroundColor: Colors.white,
+            child: const Icon(
+              HugeIcons.strokeRoundedAdd01,
+              color: const Color(0xFF1976D2),
+            ),
+            elevation: 2,
+          ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
         ),
-        elevation: 2,
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        NoInternetOverlay(show: !_hasInternet),
+      ],
     );
   }
 }

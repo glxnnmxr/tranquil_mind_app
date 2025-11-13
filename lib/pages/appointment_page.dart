@@ -6,6 +6,9 @@ import 'appointment_history_page.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:intl/intl.dart';
 import 'package:tranquil/utils/responsive_utils.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
+import 'dart:async';
 
 class AppointmentPage extends StatefulWidget {
   const AppointmentPage({Key? key}) : super(key: key);
@@ -18,16 +21,40 @@ class _AppointmentPageState extends State<AppointmentPage> {
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
   final TextEditingController _reasonController = TextEditingController();
+  bool _hasInternet = true;
+  late final Connectivity _connectivity;
+  late final StreamSubscription<List<ConnectivityResult>>
+  _connectivitySubscription;
 
   @override
   void initState() {
     super.initState();
+    _connectivity = Connectivity();
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateInternetStatus,
+    );
+    _checkInternet();
   }
 
   @override
   void dispose() {
     _reasonController.dispose();
+    _connectivitySubscription.cancel();
     super.dispose();
+  }
+
+  Future<void> _checkInternet() async {
+    final results = await _connectivity.checkConnectivity();
+    _updateInternetStatus(results);
+  }
+
+  void _updateInternetStatus(List<ConnectivityResult> results) {
+    final hasInternet = results.any((r) => r != ConnectivityResult.none);
+    if (mounted) {
+      setState(() {
+        _hasInternet = hasInternet;
+      });
+    }
   }
 
   Future<String> _getUsersCollectionFullNameExact() async {
@@ -320,189 +347,197 @@ class _AppointmentPageState extends State<AppointmentPage> {
   @override
   Widget build(BuildContext context) {
     final responsive = context.responsive;
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        title: Text(
-          'Appointment',
-          style: GoogleFonts.poppins(
-            fontWeight: FontWeight.bold,
-            color: const Color(0xFF22215B),
-            fontSize: responsive.getFontSize(20),
-          ),
-        ),
-        backgroundColor: Colors.white,
-        iconTheme: const IconThemeData(color: Color(0xFF1976D2)),
-        elevation: 0,
-        centerTitle: false,
-        leading: IconButton(
-          icon: Icon(
-            HugeIcons.strokeRoundedArrowLeft02,
-            color: Color(0xFF1976D2),
-            size: responsive.getIconSize(30),
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        actions: [
-          IconButton(
-            icon: Icon(
-              HugeIcons.strokeRoundedTransactionHistory,
-              color: Color(0xFF1976D2),
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: Colors.white,
+          appBar: AppBar(
+            title: Text(
+              'Appointment',
+              style: GoogleFonts.poppins(
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFF22215B),
+                fontSize: responsive.getFontSize(20),
+              ),
             ),
-            iconSize: responsive.getIconSize(30),
-            tooltip: 'Appointment History',
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => AppointmentHistoryPage(),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
-      resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(responsive.getPadding(24.0)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Select Date',
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.w600,
-                  fontSize: responsive.getFontSize(16),
+            backgroundColor: Colors.white,
+            iconTheme: const IconThemeData(color: Color(0xFF1976D2)),
+            elevation: 0,
+            centerTitle: false,
+            leading: IconButton(
+              icon: Icon(
+                HugeIcons.strokeRoundedArrowLeft02,
+                color: Color(0xFF1976D2),
+                size: responsive.getIconSize(30),
+              ),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            actions: [
+              IconButton(
+                icon: Icon(
+                  HugeIcons.strokeRoundedTransactionHistory,
                   color: Color(0xFF1976D2),
                 ),
-              ),
-              SizedBox(height: responsive.getSpacing(8)),
-              _SelectionTile(
-                icon: Icons.calendar_today_rounded,
-                label: 'Date',
-                value:
-                    _selectedDate == null
-                        ? 'Choose a date'
-                        : '${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}',
-                onTap: _pickDate,
-                onClear:
-                    _selectedDate != null
-                        ? () => setState(() => _selectedDate = null)
-                        : null,
-              ),
-              SizedBox(height: responsive.getSpacing(10)),
-              _QuickDateChips(
-                selectedDate: _selectedDate,
-                onSelected: (d) => setState(() => _selectedDate = d),
-              ),
-              SizedBox(height: responsive.getSpacing(22)),
-              Text(
-                'Select Time',
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                  color: Color(0xFF1976D2),
-                ),
-              ),
-              const SizedBox(height: 8),
-              _SelectionTile(
-                icon: Icons.access_time_rounded,
-                label: 'Time',
-                value:
-                    _selectedTime == null
-                        ? 'Choose a time'
-                        : _selectedTime!.format(context),
-                onTap: _pickTime,
-                onClear:
-                    _selectedTime != null
-                        ? () => setState(() => _selectedTime = null)
-                        : null,
-              ),
-              const SizedBox(height: 10),
-              _QuickTimeChips(
-                selectedDate: _selectedDate,
-                selectedTime: _selectedTime,
-                onSelected: (t) => setState(() => _selectedTime = t),
-              ),
-              const SizedBox(height: 22),
-              Text(
-                'Reason',
-                style: GoogleFonts.poppins(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                  color: Color(0xFF1976D2),
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _reasonController,
-                minLines: 2,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  hintText: 'Enter the reason for your appointment',
-                  hintStyle: GoogleFonts.poppins(color: Colors.grey[500]),
-                  filled: true,
-                  fillColor: Color(0xFFF7F8FA),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: Color(0xFF1976D2).withOpacity(0.18),
-                      width: 1.2,
+                iconSize: responsive.getIconSize(30),
+                tooltip: 'Appointment History',
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (context) => AppointmentHistoryPage(),
                     ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: Color(0xFF1976D2).withOpacity(0.18),
-                      width: 1.2,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(color: Color(0xFF1976D2), width: 2),
-                  ),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                ),
-                style: GoogleFonts.poppins(
-                  fontSize: 15,
-                  color: Color(0xFF22215B),
-                ),
+                  );
+                },
               ),
-              const SizedBox(height: 24),
-              _buildLatestAppointmentStatus(),
-              const SizedBox(height: 80),
             ],
           ),
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.all(24),
-        child: SizedBox(
-          width: double.infinity,
-          height: 52,
-          child: ElevatedButton(
-            onPressed: _confirmAppointment,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Color(0xFF1976D2),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+          resizeToAvoidBottomInset: true,
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(responsive.getPadding(24.0)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Select Date',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w600,
+                      fontSize: responsive.getFontSize(16),
+                      color: Color(0xFF1976D2),
+                    ),
+                  ),
+                  SizedBox(height: responsive.getSpacing(8)),
+                  _SelectionTile(
+                    icon: Icons.calendar_today_rounded,
+                    label: 'Date',
+                    value:
+                        _selectedDate == null
+                            ? 'Choose a date'
+                            : '${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}',
+                    onTap: _pickDate,
+                    onClear:
+                        _selectedDate != null
+                            ? () => setState(() => _selectedDate = null)
+                            : null,
+                  ),
+                  SizedBox(height: responsive.getSpacing(10)),
+                  _QuickDateChips(
+                    selectedDate: _selectedDate,
+                    onSelected: (d) => setState(() => _selectedDate = d),
+                  ),
+                  SizedBox(height: responsive.getSpacing(22)),
+                  Text(
+                    'Select Time',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                      color: Color(0xFF1976D2),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _SelectionTile(
+                    icon: Icons.access_time_rounded,
+                    label: 'Time',
+                    value:
+                        _selectedTime == null
+                            ? 'Choose a time'
+                            : _selectedTime!.format(context),
+                    onTap: _pickTime,
+                    onClear:
+                        _selectedTime != null
+                            ? () => setState(() => _selectedTime = null)
+                            : null,
+                  ),
+                  const SizedBox(height: 10),
+                  _QuickTimeChips(
+                    selectedDate: _selectedDate,
+                    selectedTime: _selectedTime,
+                    onSelected: (t) => setState(() => _selectedTime = t),
+                  ),
+                  const SizedBox(height: 22),
+                  Text(
+                    'Reason',
+                    style: GoogleFonts.poppins(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                      color: Color(0xFF1976D2),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _reasonController,
+                    minLines: 2,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      hintText: 'Enter the reason for your appointment',
+                      hintStyle: GoogleFonts.poppins(color: Colors.grey[500]),
+                      filled: true,
+                      fillColor: Color(0xFFF7F8FA),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: Color(0xFF1976D2).withOpacity(0.18),
+                          width: 1.2,
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: Color(0xFF1976D2).withOpacity(0.18),
+                          width: 1.2,
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide(
+                          color: Color(0xFF1976D2),
+                          width: 2,
+                        ),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                    ),
+                    style: GoogleFonts.poppins(
+                      fontSize: 15,
+                      color: Color(0xFF22215B),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  _buildLatestAppointmentStatus(),
+                  const SizedBox(height: 80),
+                ],
               ),
-              elevation: 0,
             ),
-            child: Text(
-              'Confirm',
-              style: GoogleFonts.poppins(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
+          ),
+          bottomNavigationBar: SafeArea(
+            minimum: const EdgeInsets.all(24),
+            child: SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: _confirmAppointment,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Color(0xFF1976D2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+                child: Text(
+                  'Confirm',
+                  style: GoogleFonts.poppins(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
+        NoInternetOverlay(show: !_hasInternet),
+      ],
     );
   }
 
@@ -646,8 +681,7 @@ class _AppointmentPageState extends State<AppointmentPage> {
             secondaryStatusText =
                 'You will be referred to another clinic location at: $referralAddress';
           } else {
-            secondaryStatusText =
-                'Await further instructions.';
+            secondaryStatusText = 'Await further instructions.';
           }
         }
 

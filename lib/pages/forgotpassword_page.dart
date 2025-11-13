@@ -6,6 +6,9 @@ import 'package:hugeicons/hugeicons.dart';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:tranquil/utils/responsive_utils.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
+import 'dart:async';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({Key? key}) : super(key: key);
@@ -28,10 +31,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
   bool _answerError = false;
   bool _answerEmojiError = false;
   bool _answerIncorrect = false;
+  bool _hasInternet = true;
+  late final Connectivity _connectivity;
+  late final StreamSubscription<List<ConnectivityResult>>
+  _connectivitySubscription;
 
   _ResetStage _stage = _ResetStage.email;
   String? _securityQuestion;
-  String? _securityAnswerHash; 
+  String? _securityAnswerHash;
 
   late AnimationController _slideController;
   late Animation<Offset> _slideAnimation;
@@ -39,6 +46,11 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
   @override
   void initState() {
     super.initState();
+    _connectivity = Connectivity();
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateInternetStatus,
+    );
+    _checkInternet();
     _slideController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 380),
@@ -51,8 +63,21 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
     );
   }
 
+  Future<void> _checkInternet() async {
+    final results = await _connectivity.checkConnectivity();
+    _updateInternetStatus(results);
+  }
+
+  void _updateInternetStatus(List<ConnectivityResult> results) {
+    final hasInternet = results.any((r) => r != ConnectivityResult.none);
+    if (mounted) {
+      setState(() {
+        _hasInternet = hasInternet;
+      });
+    }
+  }
+
   bool _containsEmoji(String input) {
-    
     final emojiRegex = RegExp(
       r'[\u{1F600}-\u{1F64F}\u{1F300}-\u{1F5FF}\u{1F680}-\u{1F6FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]',
       unicode: true,
@@ -65,6 +90,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
     _emailController.dispose();
     _answerController.dispose();
     _slideController.dispose();
+    _connectivitySubscription.cancel();
     super.dispose();
   }
 
@@ -199,90 +225,95 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage>
   @override
   Widget build(BuildContext context) {
     final responsive = context.responsive;
-    return Scaffold(
-      backgroundColor: Color(0xFFF7F8FA),
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: Color(0xFFF7F8FA),
-        leading: IconButton(
-          icon: Icon(
-            HugeIcons.strokeRoundedArrowLeft02,
-            color: Color(0xFF1976D2),
-            size: responsive.getIconSize(30),
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: Color(0xFFF7F8FA),
+          appBar: AppBar(
+            elevation: 0,
+            backgroundColor: Color(0xFFF7F8FA),
+            leading: IconButton(
+              icon: Icon(
+                HugeIcons.strokeRoundedArrowLeft02,
+                color: Color(0xFF1976D2),
+                size: responsive.getIconSize(30),
+              ),
+              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              'Forgot Password',
+              style: GoogleFonts.poppins(
+                color: Color(0xFF22215B),
+                fontWeight: FontWeight.bold,
+                fontSize: responsive.getFontSize(18),
+              ),
+            ),
+            centerTitle: true,
           ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'Forgot Password',
-          style: GoogleFonts.poppins(
-            color: Color(0xFF22215B),
-            fontWeight: FontWeight.bold,
-            fontSize: responsive.getFontSize(18),
-          ),
-        ),
-        centerTitle: true,
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.all(responsive.getPadding(24)),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(height: responsive.getSpacing(30)),
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedForgotPassword,
-                  size: responsive.getIconSize(64),
-                  color: const Color(0xFF1976D2),
-                ),
-                SizedBox(height: responsive.getSpacing(20)),
-                Text(
-                  'Reset your password',
-                  style: GoogleFonts.poppins(
-                    fontSize: responsive.getFontSize(22),
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF22215B),
-                  ),
-                ),
-                SizedBox(height: responsive.getSpacing(10)),
-                Text(
-                  'Enter your email to verify the question and reset your password.',
-                  style: GoogleFonts.poppins(
-                    fontSize: responsive.getFontSize(15),
-                    color: Colors.grey[700],
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                SizedBox(height: responsive.getSpacing(30)),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 350),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
-                  child: _buildStageContent(),
-                ),
-                SizedBox(height: responsive.getSpacing(30)),
-                if (_isLoading)
-                  Column(
-                    children: [
-                      const CircularProgressIndicator(color: Colors.blue),
-                      SizedBox(height: responsive.getSpacing(16)),
-                      Text(
-                        _stage == _ResetStage.ready
-                            ? 'Sending reset link...'
-                            : 'Loading...',
-                        style: GoogleFonts.poppins(
-                          color: Colors.blue,
-                          fontSize: responsive.getFontSize(16),
-                        ),
+          body: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(responsive.getPadding(24)),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(height: responsive.getSpacing(30)),
+                    HugeIcon(
+                      icon: HugeIcons.strokeRoundedForgotPassword,
+                      size: responsive.getIconSize(64),
+                      color: const Color(0xFF1976D2),
+                    ),
+                    SizedBox(height: responsive.getSpacing(20)),
+                    Text(
+                      'Reset your password',
+                      style: GoogleFonts.poppins(
+                        fontSize: responsive.getFontSize(22),
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF22215B),
                       ),
-                    ],
-                  ),
-                if (!_isLoading) _buildActionArea(),
-              ],
+                    ),
+                    SizedBox(height: responsive.getSpacing(10)),
+                    Text(
+                      'Enter your email to verify the question and reset your password.',
+                      style: GoogleFonts.poppins(
+                        fontSize: responsive.getFontSize(15),
+                        color: Colors.grey[700],
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    SizedBox(height: responsive.getSpacing(30)),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 350),
+                      switchInCurve: Curves.easeOut,
+                      switchOutCurve: Curves.easeIn,
+                      child: _buildStageContent(),
+                    ),
+                    SizedBox(height: responsive.getSpacing(30)),
+                    if (_isLoading)
+                      Column(
+                        children: [
+                          const CircularProgressIndicator(color: Colors.blue),
+                          SizedBox(height: responsive.getSpacing(16)),
+                          Text(
+                            _stage == _ResetStage.ready
+                                ? 'Sending reset link...'
+                                : 'Loading...',
+                            style: GoogleFonts.poppins(
+                              color: Colors.blue,
+                              fontSize: responsive.getFontSize(16),
+                            ),
+                          ),
+                        ],
+                      ),
+                    if (!_isLoading) _buildActionArea(),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
-      ),
+        NoInternetOverlay(show: !_hasInternet),
+      ],
     );
   }
 

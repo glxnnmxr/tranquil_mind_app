@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:lottie/lottie.dart';
 import 'package:tranquil/widgets/mood_checker.dart';
 import 'package:tranquil/pages/profile_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:tranquil/components/draggable_chat_head.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:flutter/services.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:tranquil/pages/note_page.dart';
@@ -1375,17 +1375,6 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
       setState(() {
         _hasInternet = hasInternet;
       });
-      if (!hasInternet) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'No internet connection, please try again.',
-              style: GoogleFonts.poppins(),
-            ),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
     }
   }
 
@@ -2366,84 +2355,7 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
             );
           },
         ),
-        if (!_hasInternet)
-          Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'No internet connection, please try again.',
-                      style: GoogleFonts.poppins(),
-                    ),
-                    backgroundColor: Colors.red,
-                  ),
-                );
-              },
-              child: Container(
-                color: Colors.black.withOpacity(0.4),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 18,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.1),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final screenWidth =
-                                MediaQuery.of(context).size.width;
-                            final double boxWidth = screenWidth * 0.95;
-                            final double boxHeight = boxWidth * 0.8;
-                            return SizedBox(
-                              width: boxWidth,
-                              height: boxHeight,
-                              child: Lottie.asset(
-                                'lib/animations/No internet connection.json',
-                                repeat: true,
-                                animate: true,
-                                fit: BoxFit.contain,
-                                alignment: Alignment.center,
-                              ),
-                            );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                          child: Text(
-                            'No Internet Connection\nPlease Try Again!',
-                            textAlign: TextAlign.center,
-                            style: GoogleFonts.poppins(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF22215B),
-                              decoration: TextDecoration.none,
-                              decorationColor: Colors.transparent,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+        NoInternetOverlay(show: !_hasInternet),
       ],
     );
   }

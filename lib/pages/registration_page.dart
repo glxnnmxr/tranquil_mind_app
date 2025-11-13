@@ -13,6 +13,7 @@ import 'package:crypto/crypto.dart';
 import 'package:lottie/lottie.dart';
 import 'dart:async';
 import 'package:tranquil/utils/responsive_utils.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
 
 class RegistrationPage extends StatefulWidget {
   RegistrationPage({super.key});
@@ -93,6 +94,10 @@ class _RegistrationPageState extends State<RegistrationPage>
   bool _streetInvalid = false;
   bool _barangayInvalid = false;
   bool _cityInvalid = false;
+  bool _hasInternet = true;
+  late final Connectivity _connectivity;
+  late final StreamSubscription<List<ConnectivityResult>>
+  _connectivitySubscription;
   final List<String> _securityQuestions = [
     'What is the name of your first pet?',
     'What is your mother\'s maiden name?',
@@ -293,6 +298,11 @@ class _RegistrationPageState extends State<RegistrationPage>
   @override
   void initState() {
     super.initState();
+    _connectivity = Connectivity();
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateInternetStatus,
+    );
+    _checkInternet();
     buttonController = AnimationController(
       duration: const Duration(milliseconds: 200),
       vsync: this,
@@ -306,6 +316,20 @@ class _RegistrationPageState extends State<RegistrationPage>
     _guardianPhoneFocusNode.addListener(() => setState(() {}));
 
     _listenToActiveTerm();
+  }
+
+  Future<void> _checkInternet() async {
+    final results = await _connectivity.checkConnectivity();
+    _updateInternetStatus(results);
+  }
+
+  void _updateInternetStatus(List<ConnectivityResult> results) {
+    final hasInternet = results.any((r) => r != ConnectivityResult.none);
+    if (mounted) {
+      setState(() {
+        _hasInternet = hasInternet;
+      });
+    }
   }
 
   @override
@@ -331,6 +355,7 @@ class _RegistrationPageState extends State<RegistrationPage>
     _phoneFocusNode.dispose();
     _guardianPhoneFocusNode.dispose();
     _termsSubscription?.cancel();
+    _connectivitySubscription.cancel();
     super.dispose();
   }
 
@@ -941,7 +966,6 @@ class _RegistrationPageState extends State<RegistrationPage>
 
                         SizedBox(height: responsive.getSpacing(20)),
 
-                      
                         _sectionTitle('Personal Information'),
                         SizedBox(height: responsive.getSpacing(8)),
 
@@ -1438,7 +1462,6 @@ class _RegistrationPageState extends State<RegistrationPage>
 
                         const SizedBox(height: 10),
 
-                      
                         _sectionTitle('Guardian Information'),
                         const SizedBox(height: 8),
 
@@ -1637,7 +1660,6 @@ class _RegistrationPageState extends State<RegistrationPage>
 
                         const SizedBox(height: 10),
 
-                      
                         _sectionTitle('Academic Information'),
                         const SizedBox(height: 8),
                         _buildStyledDropdown(
@@ -1993,7 +2015,6 @@ class _RegistrationPageState extends State<RegistrationPage>
 
                         const SizedBox(height: 14),
 
-                     
                         _sectionTitle('Security & Recovery'),
                         const SizedBox(height: 8),
                         Padding(
@@ -2685,6 +2706,7 @@ class _RegistrationPageState extends State<RegistrationPage>
                 ),
               ),
             ),
+          NoInternetOverlay(show: !_hasInternet),
         ],
       ),
     );

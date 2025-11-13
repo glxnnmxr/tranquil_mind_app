@@ -6,6 +6,9 @@ import '../services/shared_content_service.dart';
 import '../widgets/shared_content_card.dart';
 import 'add_content_page.dart';
 import 'package:tranquil/utils/responsive_utils.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:tranquil/widgets/no_internet_overlay.dart';
+import 'dart:async';
 
 class ResourcesPage extends StatefulWidget {
   const ResourcesPage({Key? key}) : super(key: key);
@@ -23,118 +26,161 @@ class _ResourcesPageState extends State<ResourcesPage> {
     'GUIDE',
     'HABITS',
   ];
+  bool _hasInternet = true;
+  late final Connectivity _connectivity;
+  late final StreamSubscription<List<ConnectivityResult>>
+  _connectivitySubscription;
+
+  @override
+  void initState() {
+    super.initState();
+    _connectivity = Connectivity();
+    _connectivitySubscription = _connectivity.onConnectivityChanged.listen(
+      _updateInternetStatus,
+    );
+    _checkInternet();
+  }
+
+  @override
+  void dispose() {
+    _connectivitySubscription.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkInternet() async {
+    final results = await _connectivity.checkConnectivity();
+    _updateInternetStatus(results);
+  }
+
+  void _updateInternetStatus(List<ConnectivityResult> results) {
+    final hasInternet = results.any((r) => r != ConnectivityResult.none);
+    if (mounted) {
+      setState(() {
+        _hasInternet = hasInternet;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final responsive = context.responsive;
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: Icon(
-            HugeIcons.strokeRoundedArrowLeft02,
-            color: Color(0xFF1976D2),
-            size: responsive.getIconSize(30),
-          ),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Wellness Resources',
-          style: GoogleFonts.poppins(
-            color: const Color(0xFF22215B),
-            fontWeight: FontWeight.bold,
-            fontSize: responsive.getFontSize(18),
-          ),
-        ),
-        centerTitle: true,
-      ),
-
-      body: Column(
-        children: [
-          //category Filter
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: responsive.getPadding(20),
-              vertical: responsive.getSpacing(16),
+    return Stack(
+      children: [
+        Scaffold(
+          backgroundColor: const Color(0xFFF7F8FA),
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            leading: IconButton(
+              icon: Icon(
+                HugeIcons.strokeRoundedArrowLeft02,
+                color: Color(0xFF1976D2),
+                size: responsive.getIconSize(30),
+              ),
+              onPressed: () => Navigator.of(context).pop(),
             ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children:
-                    _categories.map((category) {
-                      final isSelected = _selectedCategory == category;
-                      return GestureDetector(
-                        onTap:
-                            () => setState(() => _selectedCategory = category),
-                        child: Container(
-                          margin: EdgeInsets.only(
-                            right: responsive.getSpacing(12),
-                          ),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: responsive.getPadding(16),
-                            vertical: responsive.getSpacing(8),
-                          ),
-                          decoration: BoxDecoration(
-                            color:
-                                isSelected
-                                    ? const Color(0xFF1976D2)
-                                    : Colors.white,
-                            borderRadius: BorderRadius.circular(
-                              responsive.getBorderRadius(20),
-                            ),
-                            border: Border.all(
-                              color:
-                                  isSelected
-                                      ? const Color(0xFF1976D2)
-                                      : Colors.grey.withOpacity(0.3),
-                            ),
-                          ),
-                          child: Text(
-                            category,
-                            style: GoogleFonts.poppins(
-                              color:
-                                  isSelected
-                                      ? Colors.white
-                                      : const Color(0xFF22215B),
-                              fontWeight: FontWeight.w600,
-                              fontSize: responsive.getFontSize(12),
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
+            title: Text(
+              'Wellness Resources',
+              style: GoogleFonts.poppins(
+                color: const Color(0xFF22215B),
+                fontWeight: FontWeight.bold,
+                fontSize: responsive.getFontSize(18),
               ),
             ),
+            centerTitle: true,
           ),
 
-          //content
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: responsive.getPadding(20),
+          body: Column(
+            children: [
+              //category Filter
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: responsive.getPadding(20),
+                  vertical: responsive.getSpacing(16),
+                ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children:
+                        _categories.map((category) {
+                          final isSelected = _selectedCategory == category;
+                          return GestureDetector(
+                            onTap:
+                                () => setState(
+                                  () => _selectedCategory = category,
+                                ),
+                            child: Container(
+                              margin: EdgeInsets.only(
+                                right: responsive.getSpacing(12),
+                              ),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: responsive.getPadding(16),
+                                vertical: responsive.getSpacing(8),
+                              ),
+                              decoration: BoxDecoration(
+                                color:
+                                    isSelected
+                                        ? const Color(0xFF1976D2)
+                                        : Colors.white,
+                                borderRadius: BorderRadius.circular(
+                                  responsive.getBorderRadius(20),
+                                ),
+                                border: Border.all(
+                                  color:
+                                      isSelected
+                                          ? const Color(0xFF1976D2)
+                                          : Colors.grey.withOpacity(0.3),
+                                ),
+                              ),
+                              child: Text(
+                                category,
+                                style: GoogleFonts.poppins(
+                                  color:
+                                      isSelected
+                                          ? Colors.white
+                                          : const Color(0xFF22215B),
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: responsive.getFontSize(12),
+                                ),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                  ),
+                ),
               ),
-              child:
-                  _selectedCategory == 'ALL'
-                      ? _buildSharedContentList()
-                      : _buildCategoryContent(),
+
+              //content
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: responsive.getPadding(20),
+                  ),
+                  child:
+                      _selectedCategory == 'ALL'
+                          ? _buildSharedContentList()
+                          : _buildCategoryContent(),
+                ),
+              ),
+            ],
+          ),
+          floatingActionButton: FloatingActionButton(
+            onPressed:
+                () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const AddContentPage(),
+                  ),
+                ),
+            backgroundColor: const Color(0xFF1976D2),
+            child: Icon(
+              Icons.add,
+              color: Colors.white,
+              size: responsive.getIconSize(28),
             ),
           ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed:
-            () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (context) => const AddContentPage()),
-            ),
-        backgroundColor: const Color(0xFF1976D2),
-        child: Icon(
-          Icons.add,
-          color: Colors.white,
-          size: responsive.getIconSize(28),
         ),
-      ),
+        NoInternetOverlay(show: !_hasInternet),
+      ],
     );
   }
 
